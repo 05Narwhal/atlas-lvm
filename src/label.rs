@@ -77,6 +77,12 @@ pub(crate) fn compact(id: &str) -> String {
     id.chars().filter(|c| *c != '-').collect()
 }
 
+/// Whether `bytes` carry the checksum stored for them. A fuzz run (`--cfg fuzzing`) takes any
+/// checksum, so that mutations reach the parser behind it.
+fn sum_holds(stored: Option<u32>, bytes: Option<&[u8]>) -> bool {
+    cfg!(fuzzing) || stored == bytes.map(crc)
+}
+
 /// The PV `source` is, if it is one. `Ok(None)` for anything else; an error only when reading
 /// fails.
 pub fn probe(source: &dyn BlockSource) -> Result<Option<Member>> {
@@ -97,7 +103,7 @@ pub fn probe(source: &dyn BlockSource) -> Result<Option<Member>> {
         if le64(label, 8) != Some(sector) {
             continue;
         }
-        if le32(label, 16) != label.get(20..).map(crc) {
+        if !sum_holds(le32(label, 16), label.get(20..)) {
             continue;
         }
         if let Some(member) = parse_header(source, label, sector.saturating_mul(SECTOR))? {
@@ -209,7 +215,7 @@ fn read_area(source: &dyn BlockSource, offset: u64, size: u64) -> Result<Area> {
     let Some(header) = read(source, offset, SECTOR)? else {
         return Ok(Area::Damaged);
     };
-    if le32(&header, 0) != header.get(4..).map(crc)
+    if !sum_holds(le32(&header, 0), header.get(4..))
         || header.get(4..20) != Some(&MDA_MAGIC[..])
         || le32(&header, 20) != Some(1)
         || le64(&header, 24) != Some(offset)
@@ -255,7 +261,7 @@ fn read_area(source: &dyn BlockSource, offset: u64, size: u64) -> Result<Area> {
         };
         text.extend_from_slice(&more);
     }
-    if crc(&text) != raw_sum {
+    if !sum_holds(Some(raw_sum), Some(&text)) {
         return Ok(Area::Damaged);
     }
     while text.last() == Some(&0) {
