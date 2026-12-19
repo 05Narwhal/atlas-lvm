@@ -195,7 +195,9 @@ fn build_group(members: &[Disk<'_>]) -> Result<VolumeGroup> {
     let shared =
         vg.lock_type.is_some() || vg.status.iter().any(|s| s == "EXPORTED" || s == "SHARED");
     // Why nothing of the group may be written, if nothing may.
-    let group_refusal = if missing_count > 0 {
+    let group_refusal = if names_repeat(&vg) {
+        Some("the metadata names a physical volume or a volume twice")
+    } else if missing_count > 0 {
         Some("a physical volume of the group is missing")
     } else if stale > 0 {
         Some("a physical volume holds older metadata than the others: run vgck on Linux first")
@@ -299,6 +301,18 @@ fn layout_name(lv: &Lv) -> String {
         Some(Kind::ThinPool) => "thin pool".to_owned(),
         Some(Kind::Other(other)) => other.clone(),
     }
+}
+
+/// Whether the metadata lists one physical volume (by name or by identifier) or one volume name
+/// twice: its extents would then be told apart wrongly, and overlaps could go unseen.
+fn names_repeat(vg: &Vg) -> bool {
+    let mut pv_names = HashSet::new();
+    let mut pv_ids = HashSet::new();
+    let mut lv_names = HashSet::new();
+    !vg.pvs
+        .iter()
+        .all(|pv| pv_names.insert(pv.name.as_str()) && pv_ids.insert(pv.id.as_str()))
+        || !vg.lvs.iter().all(|lv| lv_names.insert(lv.name.as_str()))
 }
 
 /// Whether two places in the metadata use the same physical extents: then a write to one changes

@@ -29,10 +29,10 @@ Written volumes were checked by `vgck`, `e2fsck` and the kernel reading the same
 
 | Feature | Read | Write |
 |---|---|---|
-| Read data | generated images (`test:lvm_volumes_match_what_lvm_says`): linear, striped, legacy mirror and raid1 volumes, degraded mirrors too; thin pools and snapshots are listed, not read | - |
+| Read data | generated images (`test:lvm_volumes_match_what_lvm_says`): linear, striped, legacy mirror and raid1 volumes, degraded mirrors too, a raid1 leg still being rebuilt skipped; thin pools and snapshots are listed, not read | - |
 | Multi-device | generated images (`test:lvm_volumes_match_what_lvm_says`): groups across several physical volumes; a missing one is named | - |
 | Check | generated images (`test:a_damaged_metadata_copy_gives_way_to_the_other`): label, area header and text checksums; the newest valid copy; extents checked against the disk | - |
-| Overwrite | - | generated images (`test:random_writes_land_where_the_model_says_and_nowhere_else`): linear and striped volumes of a complete, current group, into the volume's own extents; mirrors, snapshots and their origins stay read only; LVM's metadata is never changed |
+| Overwrite | - | generated images (`test:random_writes_land_where_the_model_says_and_nowhere_else`): linear and striped volumes of a complete, current group, into the volume's own extents; mirrors, snapshots and their origins stay read only, as does a group whose metadata names a disk or volume twice; LVM's metadata is never changed |
 <!-- /capabilities:lvm2 -->
 
 ## Licence

@@ -8,7 +8,7 @@ use atlas_fs_core::capability::{Capabilities, Cell, Feature as F, Kind, Level as
 const LVM_READ: &[Cell] = &[
     Cell::new(F::ReadData, L::GeneratedImages)
         .proof("test:lvm_volumes_match_what_lvm_says")
-        .note("linear, striped, legacy mirror and raid1 volumes, degraded mirrors too; thin pools and snapshots are listed, not read"),
+        .note("linear, striped, legacy mirror and raid1 volumes, degraded mirrors too, a raid1 leg still being rebuilt skipped; thin pools and snapshots are listed, not read"),
     Cell::new(F::MultiDevice, L::GeneratedImages)
         .proof("test:lvm_volumes_match_what_lvm_says")
         .note("groups across several physical volumes; a missing one is named"),
@@ -19,7 +19,7 @@ const LVM_READ: &[Cell] = &[
 
 const LVM_WRITE: &[Cell] = &[Cell::new(F::Overwrite, L::GeneratedImages)
     .proof("test:random_writes_land_where_the_model_says_and_nowhere_else")
-    .note("linear and striped volumes of a complete, current group, into the volume's own extents; mirrors, snapshots and their origins stay read only; LVM's metadata is never changed")];
+    .note("linear and striped volumes of a complete, current group, into the volume's own extents; mirrors, snapshots and their origins stay read only, as does a group whose metadata names a disk or volume twice; LVM's metadata is never changed")];
 
 /// What this crate reads and writes, per feature, and how each is known.
 pub const CAPABILITIES: &[Capabilities] =

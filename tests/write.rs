@@ -251,3 +251,20 @@ fn a_map_that_reaches_the_metadata_or_splits_sectors_is_not_written() {
         assert_eq!(v.target.is_some(), v.name == "lin", "{}", v.name);
     }
 }
+
+#[test]
+fn metadata_that_names_a_disk_twice_or_splits_extents_unevenly_is_not_written() {
+    // pv1 given the identifier of pv0: both names reach disk A, and an overlap between the two
+    // would look like two different disks.
+    let clash_a = lv("a", VISIBLE, &striped(1, 0, 2, r#""pv0", 5"#));
+    let clash_b = lv("b", VISIBLE, &striped(1, 0, 2, r#""pv1", 5"#));
+    let both = format!("{clash_a}{clash_b}");
+    let same = text(3, RW, &both).replace(&format!("id = \"{B}\""), &format!("id = \"{A}\""));
+    let group = open(&disks(&same)).group;
+    assert!(!group.volumes.is_empty());
+    assert!(group.volumes.iter().all(|v| v.target.is_none()));
+    // 3 extents over 2 stripes: no whole extent per leg, so the volume is not even offered.
+    let uneven = lv("odd", VISIBLE, &striped(1, 0, 3, r#""pv0", 0, "pv1", 0"#));
+    let group = open(&disks(&text(3, RW, &uneven))).group;
+    assert!(group.volumes[0].source.is_none() && group.volumes[0].target.is_none());
+}
