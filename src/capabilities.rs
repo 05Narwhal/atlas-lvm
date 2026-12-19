@@ -19,7 +19,7 @@ const LVM_READ: &[Cell] = &[
 
 const LVM_WRITE: &[Cell] = &[Cell::new(F::Overwrite, L::GeneratedImages)
     .proof("test:random_writes_land_where_the_model_says_and_nowhere_else")
-    .note("linear and striped volumes of a complete, current group, into the volume's own extents; mirrors, snapshots and their origins stay read only, as does a group whose metadata names a disk or volume twice; LVM's metadata is never changed")];
+    .note("linear and striped volumes of a complete, current group, into the volume's own extents; mirrors, snapshots and their origins stay read only, as does a group whose metadata names a disk or volume twice, or with a PV that keeps no metadata copy; LVM's metadata is never changed")];
 
 /// What this crate reads and writes, per feature, and how each is known.
 pub const CAPABILITIES: &[Capabilities] =

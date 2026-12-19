@@ -7,8 +7,8 @@
 use std::sync::Arc;
 
 use atlas_fs_core::io::block::{BlockTarget, MemTarget};
-use atlas_lvm::testing::{VG_ID, pv};
-use atlas_lvm::{VolumeGroup, assemble_writable, probe};
+use atlas_lvm::testing::{VG_ID, bare_pv, pv};
+use atlas_lvm::{State, VolumeGroup, adopt_orphans, assemble_writable, probe};
 
 const A: &str = "PVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 const B: &str = "PVBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
@@ -100,13 +100,14 @@ fn open(disks: &[Vec<u8>]) -> Set {
         .iter()
         .map(|bytes| Arc::new(MemTarget::new(bytes.clone())))
         .collect();
-    let members: Vec<_> = disks
+    let mut members: Vec<_> = disks
         .iter()
         .map(|disk| {
             let target: Arc<dyn BlockTarget> = disk.clone();
             (probe(&*target).unwrap().expect("a PV"), target)
         })
         .collect();
+    adopt_orphans(&mut members.iter_mut().map(|(m, _)| m).collect::<Vec<_>>());
     let group = assemble_writable(&members).expect("assembled");
     Set { disks, group }
 }
@@ -184,6 +185,14 @@ fn a_group_that_is_not_whole_and_current_is_not_written() {
     let mut stale = whole.clone();
     stale[1] = pv(B, &text(2, RW, &plain()), SIZE, 0xB2);
     none(&open(&stale).group, "stale");
+    // A disk with no metadata copy, placed by the other's text alone: whole and current as far
+    // as anything shows, but that text may be an old copy and the disk since moved elsewhere.
+    let mut bare = whole.clone();
+    bare[1] = bare_pv(B, SIZE, 0xB2);
+    let adopted = open(&bare).group;
+    assert_eq!(adopted.state, State::Complete);
+    assert!(adopted.volumes.iter().all(|v| v.source.is_some()));
+    none(&adopted, "no metadata copy");
     // The same physical volume twice.
     let mut twice = whole.clone();
     twice.push(whole[0].clone());

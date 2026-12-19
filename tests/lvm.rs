@@ -91,8 +91,9 @@ fn lvm_volumes_match_what_lvm_says() {
                 continue;
             };
             assert_eq!(hash(&**source), want, "{case}/{name}");
-            // What lvm made plain and whole may be written; mirrors and snapshot origins not.
-            let plain = !matches!(case, "raid1" | "mirror" | "cow");
+            // What lvm made plain and whole may be written; mirrors, snapshot origins and a group
+            // with a PV that keeps no metadata copy not.
+            let plain = !matches!(case, "raid1" | "mirror" | "cow" | "nomda");
             assert_eq!(
                 volume.read_only.is_none(),
                 plain,

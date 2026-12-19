@@ -44,6 +44,8 @@ pub struct Member {
     pub damaged_copies: u32,
     /// Of those, areas with no text that are not flagged ignored.
     pub(crate) blank_copies: u32,
+    /// Placed in its group by another PV's metadata alone ([`adopt_orphans`]).
+    pub(crate) adopted: bool,
     /// The newest valid metadata text on this PV (empty for none).
     pub metadata: Arc<str>,
     /// Why this PV cannot be trusted, if it cannot (a damaged member is still a member).
@@ -72,7 +74,8 @@ impl Member {
 /// sequence number. `members` is every PV at hand, whatever group it is in.
 ///
 /// Only the newest sound metadata of each group counts, and a PV that two groups list stays out:
-/// an old copy of a disk must not pull a PV into a group it has since left.
+/// an old copy of a disk must not pull a PV into a group it has since left. With the other group
+/// not at hand nothing can show that, so a group with such a PV is read and never written.
 pub fn adopt_orphans(members: &mut [&mut Member]) {
     if !members.iter().any(|m| m.names_no_group()) {
         return;
@@ -104,6 +107,7 @@ pub fn adopt_orphans(members: &mut [&mut Member]) {
             orphan.vg_name.clone_from(&holder.vg_name);
             orphan.vg_uuid.clone_from(&holder.vg_uuid);
             orphan.seqno = holder.seqno;
+            orphan.adopted = true;
         }
     }
 }
@@ -216,6 +220,7 @@ fn parse_header(source: &dyn BlockSource, label: &[u8], at: u64) -> Result<Optio
         copies: u32::try_from(areas.len()).unwrap_or(u32::MAX),
         damaged_copies: 0,
         blank_copies: 0,
+        adopted: false,
         metadata: Arc::from(""),
         damage: None,
         areas: areas.clone(),

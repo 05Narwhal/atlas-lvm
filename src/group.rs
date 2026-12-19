@@ -211,6 +211,11 @@ fn build_group(members: &[Disk<'_>]) -> Result<VolumeGroup> {
         .any(|d| d.member.damage.is_some() || d.member.damaged_copies > 0)
     {
         Some("a copy of the group's metadata is damaged: run vgck on Linux first")
+    } else if members.iter().any(|d| d.member.adopted) {
+        Some(
+            "a physical volume of the group keeps no copy of its metadata, so nothing on it \
+             shows that it still belongs here",
+        )
     } else if shared {
         Some("the group is shared between hosts or marked exported")
     } else if !vg.status.iter().any(|s| s == "WRITE") {
