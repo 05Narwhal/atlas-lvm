@@ -55,6 +55,18 @@ pub fn pv(pv_id: &str, text: &str, size: usize, fill: u8) -> Vec<u8> {
     disk
 }
 
+/// A PV image that keeps no metadata copy, as `pvcreate --pvmetadatacopies 0` leaves one: the
+/// header lists no metadata area.
+pub fn bare_pv(pv_id: &str, size: usize, fill: u8) -> Vec<u8> {
+    let mut disk = pv(pv_id, "", size, fill);
+    // The header's second entry list holds the one area; the label's checksum follows.
+    disk[512 + 32 + 72..512 + 32 + 88].fill(0);
+    let sum = crc(&disk[512 + 20..1024]);
+    disk[512 + 16..512 + 20].copy_from_slice(&sum.to_le_bytes());
+    disk[4096..4608].fill(0);
+    disk
+}
+
 /// The metadata text of a group `vg` of two PVs (`pv0`, `pv1`, 14 extents of 1 MiB each, data at
 /// 1 MiB) with one linear volume `data` of `extents` extents starting on `pv0`.
 pub fn text(seqno: u64, pv_ids: [&str; 2], extents: u64, second_extent: u64) -> String {

@@ -57,4 +57,4 @@ pub mod testing;
 
 pub use capabilities::CAPABILITIES;
 pub use group::{State, Volume, VolumeGroup, assemble, assemble_writable};
-pub use label::{Member, probe};
+pub use label::{Member, adopt_orphans, probe};

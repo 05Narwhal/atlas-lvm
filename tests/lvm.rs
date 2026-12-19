@@ -21,6 +21,13 @@ fn dir() -> Option<PathBuf> {
 }
 
 fn members(dir: &std::path::Path, case: &str) -> Vec<(Member, Arc<dyn BlockSource>)> {
+    let mut found = raw_members(dir, case);
+    // A PV that keeps no metadata copy joins the group whose metadata lists it.
+    atlas_lvm::adopt_orphans(&mut found.iter_mut().map(|(m, _)| m).collect::<Vec<_>>());
+    found
+}
+
+fn raw_members(dir: &std::path::Path, case: &str) -> Vec<(Member, Arc<dyn BlockSource>)> {
     (0..8)
         .map(|n| dir.join(format!("{case}-{n}.img")))
         .take_while(|path| path.exists())
@@ -69,6 +76,7 @@ fn lvm_volumes_match_what_lvm_says() {
         ("gptpv", 1),
         ("wrap", 1),
         ("twocopies", 1),
+        ("nomda", 1),
     ] {
         let vg = group(&dir, case);
         assert_eq!(vg.state, State::Complete, "{case}");

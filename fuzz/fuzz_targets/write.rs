@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (C) 2026 Julian A. Loy.
-//! Arbitrary metadata text over two sound physical volumes: assemble for writing, write through
-//! every volume that is given a target, and check that no label or metadata byte moved and that a
+//! Arbitrary metadata text over two sound physical volumes, the second of which may keep no
+//! metadata copy: assemble for writing, write through every volume that is given a target, and check that no label or metadata byte moved and that a
 //! read gives back what was written.
 #![no_main]
 
 use std::sync::Arc;
 
 use atlas_fs_core::io::block::{BlockTarget, MemTarget};
-use atlas_lvm::testing::pv;
+use atlas_lvm::testing::{bare_pv, pv};
 use libfuzzer_sys::fuzz_target;
 
 const IDS: [&str; 2] = [
@@ -26,9 +26,19 @@ fuzz_target!(|data: &[u8]| {
     if text.len() > 64 * 1024 {
         return;
     }
+    // Half the inputs give the second PV no metadata copy, so it has to be adopted.
+    let bare = text.len() % 2 == 1;
     let disks: Vec<Arc<MemTarget>> = IDS
         .iter()
-        .map(|id| Arc::new(MemTarget::new(pv(id, text, SIZE, 0))))
+        .enumerate()
+        .map(|(n, id)| {
+            let image = if bare && n == 1 {
+                bare_pv(id, SIZE, 0)
+            } else {
+                pv(id, text, SIZE, 0)
+            };
+            Arc::new(MemTarget::new(image))
+        })
         .collect();
     let mut members = Vec::new();
     for disk in &disks {
@@ -38,6 +48,7 @@ fuzz_target!(|data: &[u8]| {
         };
         members.push((member, target));
     }
+    atlas_lvm::adopt_orphans(&mut members.iter_mut().map(|(m, _)| m).collect::<Vec<_>>());
     let heads: Vec<Vec<u8>> = disks.iter().map(|d| d.snapshot()[..DATA].to_vec()).collect();
     let Ok(group) = atlas_lvm::assemble_writable(&members) else {
         return;

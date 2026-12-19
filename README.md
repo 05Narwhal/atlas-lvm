@@ -10,6 +10,8 @@ volumes; it never changes LVM's own metadata.
   never be mounted as a filesystem: treat anything `probe` returns as a member.
 - `assemble` puts the PVs of one group together, names the missing ones, and builds each visible
   logical volume as a block source: linear, striped, legacy mirror and raid1 (degraded too).
+  A physical volume with no metadata copy of its own is found through the others' metadata
+  (`adopt_orphans`).
   Thin pools and copy-on-write snapshots are listed and reported as not read yet.
 - `assemble_writable` does the same over block targets and gives each linear or striped volume a
   target, when the group is complete, every physical volume is there once with the same current

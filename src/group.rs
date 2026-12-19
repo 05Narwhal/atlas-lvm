@@ -156,7 +156,10 @@ fn build_group(members: &[Disk<'_>]) -> Result<VolumeGroup> {
     let newest = members
         .iter()
         .map(|disk| disk.member)
-        .filter(|m| m.damage.is_none() && m.vg_uuid == first.vg_uuid)
+        .filter(|m| {
+            // A PV that keeps no metadata copy has no text to offer.
+            m.damage.is_none() && m.vg_uuid == first.vg_uuid && !m.metadata.is_empty()
+        })
         .max_by_key(|m| m.seqno);
     let Some(newest) = newest else {
         return Ok(unreadable(first, "no physical volume's metadata holds up"));
