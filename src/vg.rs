@@ -31,8 +31,8 @@ pub(crate) enum Kind {
     },
     /// Legacy mirror: (image LV, extent offset into it).
     Mirror(Vec<(String, u64)>),
-    /// `raid1`: the image LVs, the metadata ones left out.
-    Raid1(Vec<String>),
+    /// `raid1`: (metadata LV, image LV) per leg.
+    Raid1(Vec<(String, String)>),
     ThinPool,
     Thin,
     /// An old-style snapshot: the origin volume and the volume holding its changed chunks.
@@ -191,15 +191,12 @@ fn segment_from(segment: &Node) -> Option<Segment> {
                 return None;
             }
             // Pairs of (metadata LV, image LV).
-            let images = raids
-                .iter()
-                .enumerate()
-                .filter(|(index, _)| index % 2 == 1)
-                .filter_map(|(_, v)| match v {
-                    Value::Str(s) => Some(s.clone()),
-                    _ => None,
-                })
-                .collect();
+            let mut images = Vec::new();
+            for pair in raids.chunks(2) {
+                if let [Value::Str(meta), Value::Str(image)] = pair {
+                    images.push((meta.clone(), image.clone()));
+                }
+            }
             Kind::Raid1(images)
         }
         "thin-pool" => Kind::ThinPool,

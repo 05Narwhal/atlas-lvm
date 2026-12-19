@@ -545,8 +545,17 @@ impl Builder<'_> {
                         images.iter().map(|(n, at)| (n.as_str(), *at)).collect();
                     self.mirror(name, &pairs, len, depth, &mut sector_size)?
                 }
-                Kind::Raid1(images) => {
-                    let pairs: Vec<(&str, u64)> = images.iter().map(|n| (n.as_str(), 0)).collect();
+                Kind::Raid1(legs) => {
+                    // A leg the kernel is still rebuilding holds old bytes: it is not read.
+                    let mut pairs: Vec<(&str, u64)> = Vec::new();
+                    for (meta, image) in legs {
+                        if !self.rebuilding(meta, depth) {
+                            pairs.push((image.as_str(), 0));
+                        }
+                    }
+                    if pairs.is_empty() {
+                        return Err(format!("{name}: every copy of it is still being rebuilt"));
+                    }
                     self.mirror(name, &pairs, len, depth, &mut sector_size)?
                 }
                 Kind::ThinPool => return Err("thin pools are not read yet".to_owned()),
@@ -576,6 +585,26 @@ impl Builder<'_> {
             segs,
             hazard,
         }))
+    }
+
+    /// Whether the RAID metadata volume says its leg is not yet in sync: the device superblock
+    /// (magic `DmRd`) holds, at byte 32, the sector up to which the leg was rebuilt, all ones when
+    /// it is complete. A metadata volume that cannot be read or has no such superblock says nothing.
+    fn rebuilding(&mut self, meta: &str, depth: usize) -> bool {
+        let Ok(source) = self.resolve(meta, depth.saturating_add(1)) else {
+            return false;
+        };
+        let mut head = [0u8; 40];
+        if source.len() < 4096 || source.read_at(0, &mut head).is_err() {
+            return false;
+        }
+        let (magic, rest) = head.split_at(4);
+        if magic != b"DmRd" {
+            return false;
+        }
+        rest.get(28..36)
+            .and_then(|b| <[u8; 8]>::try_from(b).ok())
+            .is_some_and(|b| u64::from_le_bytes(b) != u64::MAX)
     }
 
     /// The legs of a mirror: images that read and are long enough; the others are left out.

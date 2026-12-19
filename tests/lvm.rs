@@ -165,3 +165,39 @@ fn a_missing_disk_leaves_a_degraded_group() {
     assert_eq!(vg.state, State::Degraded);
     assert!(vg.volumes[0].source.is_some());
 }
+
+#[test]
+fn a_raid1_leg_still_being_rebuilt_is_not_read() {
+    let Some(dir) = dir() else { return };
+    let want = std::fs::read_to_string(dir.join("raid1.sha256")).unwrap();
+    let want = want.lines().next().unwrap().split_once("  ").unwrap().0;
+    let open = |bytes: &[Vec<u8>]| {
+        let all: Vec<(Member, Arc<dyn BlockSource>)> = bytes
+            .iter()
+            .map(|b| {
+                let source: Arc<dyn BlockSource> =
+                    Arc::new(atlas_fs_core::io::block::MemSource::new(b.clone()));
+                (probe(&*source).unwrap().unwrap(), source)
+            })
+            .collect();
+        assemble(&all).unwrap()
+    };
+    let mut legs: Vec<Vec<u8>> = (0..2)
+        .map(|n| std::fs::read(dir.join(format!("raid1-{n}.img"))).unwrap())
+        .collect();
+    // The metadata volume of each leg is the first extent after the 1 MiB of PV header, its
+    // image the second; the device superblock keeps the rebuilt-up-to sector at byte 32.
+    let mib = 1usize << 20;
+    let whole = open(&legs);
+    assert_eq!(hash(&*whole.volumes[0].source.clone().unwrap()), want);
+    // Leg 0 is half rebuilt and holds stale bytes: the volume reads from leg 1 alone.
+    legs[0][mib + 32..mib + 40].copy_from_slice(&4096u64.to_le_bytes());
+    legs[0][2 * mib..2 * mib + 4096].fill(0xA5);
+    let vg = open(&legs);
+    assert_eq!(hash(&*vg.volumes[0].source.clone().unwrap()), want);
+    // Both still rebuilding: nothing is trusted.
+    legs[1][mib + 32..mib + 40].copy_from_slice(&4096u64.to_le_bytes());
+    let vg = open(&legs);
+    assert!(vg.volumes[0].source.is_none());
+    assert!(vg.volumes[0].unavailable.is_some());
+}
