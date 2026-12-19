@@ -45,6 +45,11 @@ pub struct Member {
     pub metadata: Arc<str>,
     /// Why this PV cannot be trusted, if it cannot (a damaged member is still a member).
     pub damage: Option<&'static str>,
+    /// The metadata areas as the PV header lists them: (offset, size), a size of 0 reaching to
+    /// the end of the device. Nothing writes through a volume into one.
+    pub(crate) areas: Vec<(u64, u64)>,
+    /// Where the PV header says the data area starts.
+    pub(crate) data_start: Option<u64>,
 }
 
 fn le32(bytes: &[u8], at: usize) -> Option<u32> {
@@ -144,7 +149,7 @@ fn parse_header(source: &dyn BlockSource, label: &[u8], at: u64) -> Result<Optio
             }
         }
     }
-    let [_, areas] = lists;
+    let [data, areas] = lists;
     let mut member = Member {
         pv_uuid,
         vg_name: String::new(),
@@ -156,6 +161,8 @@ fn parse_header(source: &dyn BlockSource, label: &[u8], at: u64) -> Result<Optio
         damaged_copies: 0,
         metadata: Arc::from(""),
         damage: None,
+        areas: areas.clone(),
+        data_start: data.first().map(|(offset, _)| *offset),
     };
     let mut best: Option<(u64, String, String, String)> = None;
     for (offset, size) in areas {

@@ -37,8 +37,6 @@ pub(crate) enum Kind {
     Thin,
     /// An old-style snapshot: the origin volume and the volume holding its changed chunks.
     Snapshot {
-        /// Kept for reading the snapshot (not done yet).
-        #[allow(dead_code)]
         origin: String,
         cow: String,
     },
@@ -50,6 +48,8 @@ pub(crate) struct Segment {
     pub(crate) start_extent: u64,
     pub(crate) extent_count: u64,
     pub(crate) kind: Kind,
+    /// Every string the segment holds but its type: what else it is built on is among them.
+    pub(crate) names: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -57,6 +57,10 @@ pub(crate) struct Lv {
     pub(crate) name: String,
     pub(crate) id: String,
     pub(crate) visible: bool,
+    /// The metadata lets it be written.
+    pub(crate) writable: bool,
+    /// It is being moved or changed: `lvm` locks it.
+    pub(crate) locked: bool,
     pub(crate) segments: Vec<Segment>,
 }
 
@@ -135,10 +139,17 @@ fn lv_from(name: &str, lv: &Node) -> Option<Lv> {
         segments.push(segment_from(segment)?);
     }
     segments.sort_by_key(|s: &Segment| s.start_extent);
+    let status = lv.strings("status");
+    let locked = status
+        .iter()
+        .chain(lv.strings("flags").iter())
+        .any(|flag| matches!(*flag, "LOCKED" | "PVMOVE"));
     Some(Lv {
         name: name.to_owned(),
         id: compact(lv.str("id")?),
-        visible: lv.strings("status").contains(&"VISIBLE"),
+        visible: status.contains(&"VISIBLE"),
+        writable: status.contains(&"WRITE"),
+        locked,
         segments,
     })
 }
@@ -199,9 +210,12 @@ fn segment_from(segment: &Node) -> Option<Segment> {
         },
         other => Kind::Other(other.to_owned()),
     };
+    let mut names = Vec::new();
+    segment.collect_strings("type", &mut names);
     Some(Segment {
         start_extent: segment.uint("start_extent")?,
         extent_count: segment.uint("extent_count")?,
         kind,
+        names,
     })
 }

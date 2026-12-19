@@ -17,7 +17,9 @@ const LVM_READ: &[Cell] = &[
         .note("label, area header and text checksums; the newest valid copy; extents checked against the disk"),
 ];
 
-const LVM_WRITE: &[Cell] = &[Cell::new(F::Overwrite, L::NotSupported)];
+const LVM_WRITE: &[Cell] = &[Cell::new(F::Overwrite, L::GeneratedImages)
+    .proof("test:random_writes_land_where_the_model_says_and_nowhere_else")
+    .note("linear and striped volumes of a complete, current group, into the volume's own extents; mirrors, snapshots and their origins stay read only; LVM's metadata is never changed")];
 
 /// What this crate reads and writes, per feature, and how each is known.
 pub const CAPABILITIES: &[Capabilities] =

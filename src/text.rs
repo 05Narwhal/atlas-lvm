@@ -82,6 +82,25 @@ impl Node {
             .collect()
     }
 
+    /// Appends every string in this section and the ones inside it, lists included, except the
+    /// values of the key `skip`. The parser bounds the depth.
+    pub(crate) fn collect_strings(&self, skip: &str, out: &mut Vec<String>) {
+        fn value(v: &Value, out: &mut Vec<String>) {
+            match v {
+                Value::Str(s) => out.push(s.clone()),
+                Value::List(list) => list.iter().for_each(|v| value(v, out)),
+                Value::Int(_) => {}
+            }
+        }
+        for (key, item) in &self.entries {
+            match item {
+                Item::Value(v) if key != skip => value(v, out),
+                Item::Value(_) => {}
+                Item::Section(node) => node.collect_strings(skip, out),
+            }
+        }
+    }
+
     /// The sections directly inside, with their names.
     pub(crate) fn sections(&self) -> impl Iterator<Item = (&str, &Node)> {
         self.entries.iter().filter_map(|(k, item)| match item {

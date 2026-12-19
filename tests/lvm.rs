@@ -83,6 +83,14 @@ fn lvm_volumes_match_what_lvm_says() {
                 continue;
             };
             assert_eq!(hash(&**source), want, "{case}/{name}");
+            // What lvm made plain and whole may be written; mirrors and snapshot origins not.
+            let plain = !matches!(case, "raid1" | "mirror" | "cow");
+            assert_eq!(
+                volume.read_only.is_none(),
+                plain,
+                "{case}/{name}: {:?}",
+                volume.read_only
+            );
             matched += 1;
         }
         assert_eq!(matched, readable, "{case}");
