@@ -20,7 +20,7 @@ test-util = []
 sha2 = "0.10"
 
 [dependencies]
-atlas-fs-core = { version = "26.1.1-a", path = "../atlas-fs-core" }
+atlas-fs-core = { version = "26.2.0-a", path = "../atlas-fs-core" }
 
 [lints.rust]
 unsafe_code = "forbid"
