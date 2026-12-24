@@ -24,6 +24,33 @@ The layouts follow the public LVM2 metadata descriptions and were checked agains
 made by `lvm` 2.03 and the kernel's own `dmsetup table`. No LVM2 or kernel source was read.
 Written volumes were checked by `vgck`, `e2fsck` and the kernel reading the same files back.
 
+## Quick start
+
+Give it every disk you have, as `atlas-fs-core` block sources.
+
+```rust,no_run
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use atlas_fs_core::io::block::BlockSource;
+
+fn volume_groups(disks: Vec<Arc<dyn BlockSource>>) -> atlas_fs_core::error::Result<()> {
+    let mut groups = BTreeMap::new();
+    for disk in disks {
+        if let Some(member) = atlas_lvm::probe(disk.as_ref())? {
+            groups.entry(member.vg_uuid.clone()).or_insert_with(Vec::new).push((member, disk));
+        }
+    }
+    for members in groups.values() {
+        let group = atlas_lvm::assemble(members)?;
+        for volume in &group.volumes {
+            println!("{}/{}: {} bytes", group.name, volume.name, volume.len);
+        }
+    }
+    Ok(())
+}
+```
+
 ## Capabilities
 
 <!-- capabilities:lvm2 -->
