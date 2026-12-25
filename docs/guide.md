@@ -57,9 +57,18 @@ use atlas_fs_core::error::Result;
 use atlas_fs_core::io::block::BlockSource;
 
 fn volume_groups(disks: Vec<Arc<dyn BlockSource>>) -> Result<()> {
-    let mut groups = BTreeMap::new();
+    let mut found = Vec::new();
     for disk in disks {
         if let Some(member) = atlas_lvm::probe(disk.as_ref())? {
+            found.push((member, disk));
+        }
+    }
+    // A PV with no metadata copy of its own gets its group from the others.
+    atlas_lvm::adopt_orphans(&mut found.iter_mut().map(|(member, _)| member).collect::<Vec<_>>());
+    let mut groups = BTreeMap::new();
+    for (member, disk) in found {
+        // A PV may belong to no group.
+        if !member.vg_uuid.is_empty() {
             groups.entry(member.vg_uuid.clone()).or_insert_with(Vec::new).push((member, disk));
         }
     }
