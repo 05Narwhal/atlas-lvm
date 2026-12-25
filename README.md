@@ -12,7 +12,8 @@ volumes; it never changes LVM's own metadata.
   logical volume as a block source: linear, striped, legacy mirror and raid1 (degraded too).
   A physical volume with no metadata copy of its own is found through the others' metadata
   (`adopt_orphans`); such a group is read and not written.
-  Thin pools and copy-on-write snapshots are listed and reported as not read yet.
+  Thin volumes and copy-on-write snapshots are listed and reported as not read yet, as are
+  other layouts such as raid5; a thin pool itself is not listed.
 - `assemble_writable` does the same over block targets and gives each linear or striped volume a
   target, when the group is complete, every physical volume is there once with the same current
   and undamaged metadata, and nothing else is built on the volume (a snapshot origin is refused).

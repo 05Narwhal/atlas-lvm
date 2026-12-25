@@ -14,7 +14,9 @@
 //! - [`assemble_writable`] does the same over targets and gives each healthy linear or striped
 //!   volume one too. A write reaches that volume's own extents and nothing else; LVM's metadata
 //!   is never changed.
-
+//!
+//! The guide below covers each topic.
+#![doc = include_str!("../docs/guide.md")]
 // On-disk values are hostile: no unchecked arithmetic, casts or indexing. CI denies warnings, so
 // each lint is also the clippy gate. Unit tests are exempt.
 #![warn(
